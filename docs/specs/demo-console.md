@@ -6,6 +6,8 @@
 
 ## Current state (2026-11-27)
 
+Single-cluster deployment (`gcp-deploy.sh --single`): the console is unchanged and shows the missing cluster as unreachable; it is meant for the two-cluster demo.
+
 Routes (all answer within 4 s even if a region is dead): `/` page, `/redis/<region>`, `/redisha`, `/cluster/<region>` (nodes, pods, primary), `/aadb/<region>` (Active-Active database status and sync links; secret fields are never returned), `/api/chaos/event` (loopback only), `/api/chaos/state`, `/api/health`. Binds `127.0.0.1`, `debug=False`. Read-only display: no button injects chaos (`docs/adr/0012`).
 
 ## Purpose

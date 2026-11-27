@@ -28,7 +28,7 @@ connection details.
 
 - `yaml/secret-<cluster>.yaml`, `yaml/rerc-<cluster>.yaml` (both applied to **both** clusters).
 - `yaml/re-aa-db.yaml` → `RedisEnterpriseActiveActiveDatabase/$AA_DB_NAME` in `$NS`.
-- UI session timeout raised to 86400 s on both clusters via `PATCH /v1/settings/ui`.
+- (UI session timeout: now raised per cluster by step 02a with `rladmin cluster config cm_session_timeout_minutes`, not by step 03.)
 - Step 05 prints, per cluster: name, admin username, **admin password**, internal FQDN, and a
   `rediss://<db-host>:443` connection string.
 
@@ -36,8 +36,9 @@ connection details.
 
 **03** — for each cluster: read `.data.username`/`.data.password` from `rec-<cluster>`, render
 `rerc-secret.yaml` and `rerc.yaml`. Then, on **each** cluster, apply **both** clusters' secrets
-and RERC objects (mutual trust requires each side to know the other). Finally `curl -k -u
-user:pass -X PATCH <api-fqdn>/v1/settings/ui -d '{"ui_session_timeout": 86400}'`.
+and RERC objects (mutual trust requires each side to know the other). The UI session timeout is no
+longer set here (step 02a does it, so a single-cluster deployment keeps it). Steps 03 and 04
+**refuse to run** on a single-cluster deployment (`--single`, ADR 0015).
 
 **04** — render `re-aa-db.yaml` (tokens `NAMESPACE`, `CLUSTER1`, `CLUSTER2`, `AA_DB_NAME`) and
 `kubectl apply -n rec`.

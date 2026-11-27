@@ -9,6 +9,8 @@
 - `02-setup-haproxy.sh` is now a thin driver: it starts **`02a-setup-cluster.sh` once per cluster, in parallel**, each with its own log (`debug/02a-setup-<rec>-<ts>.log`), output prefixed per cluster on the console. Chart/operator versions and `DNS_TTL` are exported to the children.
 - HAProxy ingress uses `ssl-passthrough` and routes by **SNI**: database clients must send the host name (see `active-active-database.md`).
 - `scripts/create-all.sh` waits for the `-db.` ingress host to exist (polling) instead of a fixed `sleep`.
+- Step 02a also raises the Cluster Manager session timeout (`rladmin cluster config cm_session_timeout_minutes`, `RE_UI_SESSION_TIMEOUT_MINUTES`, default 1440): it used to be step 03, which a single-cluster deployment skips.
+- With `--single` only one `02a` runs (the cluster of `RE_CLUSTERS`); the DNS check covers that REC only.
 - Required cloud APIs are enabled by `gcp-setup.sh` (`GCP_REQUIRED_APIS`), not by the deploy.
 
 ## Purpose

@@ -55,7 +55,9 @@ cloud is the demo.
 ### 3.1 Functional goals
 
 1. **One config file, one command.** Set `CLOUD_PROVIDER` and regions in `config.sh`, run
-   `./create-all.sh`, get a working Active-Active database across two regions.
+   `./<cloud>-deploy.sh`, get a working Active-Active database across two regions. On GCP,
+   `--single [1|2]` deploys one cluster with a plain REC (no database) for demos that bring their
+   own (RDI, SQL sources); `--destroy` needs no flag.
 2. **Provider-agnostic orchestration.** Steps 02–05 (ingress, operator, REC, RERC, AA DB) should
    be identical on every cloud; only provisioning, kubeconfig and DNS differ per provider.
 3. **Demonstrable resilience.** A chaos harness that kills nodes / whole clusters while a load
@@ -79,10 +81,11 @@ cloud is the demo.
 
 ### 4.1 Delivered and verified working
 
-- **Azure/AKS end-to-end** Active-Active, via the **legacy root scripts** (`./01…` → `./05…`).
-  This is what `README.md` documents and the only path with a working provider lock
-  (azurerm 4.26.0). `terraform.tfstate.backup` confirms 2 AKS clusters + 1 resource group were
-  really deployed.
+- **GCP/GKE end-to-end** (2026-11-25..27): `./gcp-deploy.sh` (≈ 13 min) → Active-Active database
+  → chaos scenarios → `--destroy` (≈ 8-15 min); plus the single-cluster mode (`--single`, ≈ 9 min up,
+  ≈ 8 min down). This is what `README.md` documents first.
+- **Azure/AKS** worked end to end through the legacy root scripts before the multi-cloud rework
+  (azurerm 4.26.0 lock); the `scripts/` pipeline is shared with GCP but **not re-verified** on Azure.
 - **`config.sh` abstraction layer** — a `CLOUD_PROVIDER` switch mapping `AZURE_*`/`AWS_*`/`GCP_*`
   blocks onto generic `REGION1`, `REGION2`, `INSTANCE_TYPE`, `CLUSTER_RESOURCE_GROUP`, and
   deriving `CLUSTER1`/`CLUSTER2` names.

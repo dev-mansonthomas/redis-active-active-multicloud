@@ -111,27 +111,21 @@ sequenceDiagram
     participant K as kubectl/helm
     participant D as Cloud DNS
 
-    U->>S: ./create-all.sh
-    S->>TF: 01 — cd providers/$CLOUD_PROVIDER; init; apply
-    TF-->>S: 2 K8s clusters
-    S->>K: 01 — get-credentials.sh (kubeconfig contexts)
-    loop each cluster
-        S->>K: 02 — helm install haproxy-ingress 0.14.4
-        S->>K: 02 — apply RE operator bundle.yaml (from GitHub master ⚠ unpinned)
-        S->>K: 02 — wait admission-tls secret, wait REC CRD
-        S->>K: 02 — sed templates/rec.yaml -> apply REC
-        S->>K: 02 — wait ingress public IP
-        S->>D: 02 — upsert *.<cluster> A record
-        S->>K: 02 — apply admission webhook (with cert)
+    U->>S: ./gcp-deploy.sh [--single [1|2]]  (-> scripts/create-all.sh)
+    S->>TF: 01 — cd providers/$CLOUD_PROVIDER; init; apply (TF_VAR_clusters from RE_CLUSTERS)
+    TF-->>S: 2 K8s clusters (1 with --single)
+    S->>K: 01 — get-credentials.sh (kubeconfig contexts of the selected clusters)
+    par each selected cluster (02a-setup-cluster.sh, in parallel, own log)
+        S->>K: 02a — helm install haproxy-ingress (pinned chart)
+        S->>K: 02a — apply RE operator bundle (pinned version)
+        S->>K: 02a — sed templates/rec.yaml -> apply REC
+        S->>D: 02a — upsert *.<rec> record once the ingress has an address
+        S->>K: 02a — admission webhook, wait REC Running, raise the UI session timeout
     end
-    S->>K: 02 — wait both RECs state == Running
-    loop each cluster
-        S->>K: 03 — read rec-<cluster> secret (user/pass)
-        S->>K: 03 — apply RERC secrets + RERC objects for BOTH clusters
-    end
-    S->>K: 03 — PATCH /v1/settings/ui (session timeout 86400)
-    S->>K: 04 — sed templates/re-aa-db.yaml -> apply REAADB
-    S->>K: 05 — print URLs, credentials, connection strings
+    Note over S,K: two clusters only (skipped with --single):
+    S->>K: 03 — RERC secrets + RERC objects, applied to BOTH clusters
+    S->>K: 04 — generated DB password, apply REAADB, wait active, disable client-cert enforcement (REST)
+    S->>K: 05 — print URLs, credentials, redis-cli command
 ```
 
 ## 5. Component reference
@@ -193,21 +187,20 @@ apply -auto-approve`, then `./get-credentials.sh`.
 
 | Script | Provider-aware? | State |
 |---|---|---|
-| `01-create-cluster.sh` | **yes** (`case`, 3 arms) | works in principle; variable wiring incomplete |
-| `02-setup-haproxy.sh` | **no** — 4 hardcoded `az` calls | **aborts on line 39** (`cat config.sh` + `set -e`) |
-| `03-setup-rerc.sh` | n/a (pure kubectl) | same `cat config.sh` bug, no `set -e`; broken `templates/` paths |
-| `04-create-active-active-db.sh` | n/a | broken paths; hardcodes `-n rec` instead of `$NS` |
-| `05-get-cluster-info.sh` | n/a | hardcodes `-n rec`; `SC2207` array split |
-| `create-all.sh` | passes through | orchestrates 01→04, times each, then 05 |
-| `delete-all-resources.sh` | **yes** (4 refs) | provider-aware teardown |
+| `01-create-cluster.sh` | **yes** (`case`, 3 arms) | ✅ GCP validated; all variables from `config.sh` |
+| `02-setup-haproxy.sh` + `02a-setup-cluster.sh` | no cloud call outside `case` arms (DNS via `re_dns_upsert`) | ✅ one `02a` per selected cluster, in parallel |
+| `03-setup-rerc.sh` | n/a (pure kubectl) | ✅ two clusters only (refuses a single-cluster deployment) |
+| `04-create-active-active-db.sh` | n/a | ✅ two clusters only; waits `active`, disables client-cert enforcement |
+| `05-get-cluster-info.sh` | n/a | ✅ follows the selected/deployed clusters |
+| `create-all.sh` | passes through | 01→04 (01→02 with `--single`), times each, then 05 |
+| `delete-all-resources.sh` | **yes** | ✅ removes the clusters the OpenTofu state holds (no flag), per-cluster state check |
 | `chaos.sh` | **yes** — `provider_*` functions per cloud | GCP ✅ validated, Azure kept verbatim, AWS refused |
 | `check-tags-{azure,aws,gcp}.sh` | per-cloud | **all three implemented** |
 | `check-tags.sh` | — | stale Azure-only duplicate of the root dispatcher |
 
-**Two working-directory contracts, and neither is satisfiable for steps 02–05:** they
-`source ../config.sh` (needs CWD=`scripts/`) yet reference `templates/`, `yaml/` and
-`cat config.sh` (need CWD=repo root). Root `check-tags.sh` sources `./scripts/check-tags-*.sh`
-and must run from the **repo root**; `flask/*.py` read `../config.sh` and must run from `flask/`.
+**Working directory:** the `01`–`05` pipeline, `create-all.sh`, `delete-all-resources.sh` and `chaos.sh` find the repo through `REPO_ROOT` (`common/lib.sh`) and run from anywhere. Still bound to a directory: root `check-tags.sh` (repo root) and `redis-enterprise-testing/*`.
+
+**Cluster selection (ADR 0015):** `RE_CLUSTERS` (`"1 2"`, `"1"`, `"2"`) is exported by `gcp-deploy.sh --single [1|2]` and inherited by every step; `re_selected_indexes` reads it, `re_resolve_clusters` fills it from the OpenTofu state for scripts run on their own, `re_selection_guard` refuses a selection that would delete a deployed cluster.
 
 ### 5.4 Root directory — wrappers vs legacy duplicates
 
@@ -218,7 +211,7 @@ Phase 1 moved the pipeline into `scripts/` but **did not delete the originals**:
 - **Legacy Azure-only duplicates (stale, still tracked):** `01`–`05`, `chaos.sh`,
   `recreate.sh`, plus root `main.tf`/`variables.tf`/`output.tf`.
 
-`README.md` documents the **legacy** path — which is, ironically, the only one that works.
+`README.md` now documents the `scripts/` pipeline (common part + one section per cloud); the legacy duplicates are only kept until `docs/TODO.md` E1.
 Root `main.tf` and `providers/azure/main.tf` are byte-identical.
 
 ### 5.5 Manifest templating — `templates/` → `yaml/`

@@ -67,14 +67,16 @@ the DNS zone and `config.sh` are all fine, and says *"nothing was changed"* when
 **no confirmation prompt** (the environment is disposable). Everything is logged in `debug/`
 (gitignored): `./scripts/logs.sh last`, `./scripts/logs.sh errors`.
 
+On GCP, `./gcp-deploy.sh --single [1|2]` builds **one** cluster with a plain REC (see the GCP section); `--destroy` never needs the flag.
+
 The deployment is a pipeline, each step also runnable on its own from `scripts/`:
 
 | Step | Does |
 |---|---|
 | `01-create-cluster.sh` | OpenTofu: VPC/network, two clusters, node pools |
-| `02-setup-haproxy.sh` (+ `02a-setup-cluster.sh`, one per cluster **in parallel**) | HAProxy ingress, Redis Enterprise operator, REC, wildcard DNS |
-| `03-setup-rerc.sh` | Trust between the two Redis Enterprise clusters (RERC) |
-| `04-create-active-active-db.sh` | The Active-Active database; enables client access (see 1.4) |
+| `02-setup-haproxy.sh` (+ `02a-setup-cluster.sh`, one per cluster **in parallel**) | HAProxy ingress, Redis Enterprise operator, REC, wildcard DNS, Cluster Manager session timeout |
+| `03-setup-rerc.sh` | Trust between the two Redis Enterprise clusters (RERC); skipped with `--single` |
+| `04-create-active-active-db.sh` | The Active-Active database; enables client access (see 1.4); skipped with `--single` |
 | `05-get-cluster-info.sh` | Prints URLs, credentials and ready-to-paste commands |
 
 ## 1.4 Reach the database and the console
@@ -144,6 +146,7 @@ Good to know:
 * A **health gate** runs first (cloud login, both clusters, REC, RERC, the Active-Active database, a write/read across both regions). If it fails the run stops with **exit 3** and says what to fix. If your cloud login lapsed it prints the command (`gcloud auth login …`).
 * The outage is **verified**, not assumed: after `region` the harness insists on **0 Kubernetes nodes**, otherwise the run fails and restores the node pool.
 * **Audit trail** for each run in `debug/`: `chaos-<ts>.log` (every command with start/end/exit code, state samples, `kubectl`/`rladmin`/`crdb-cli` snapshots, operator logs) and `chaos-<ts>.events.jsonl` (machine-readable timeline).
+* Chaos needs **both** clusters: on a single-cluster deployment (`gcp-deploy.sh --single`) it exits 2 with an explanation.
 * The console is optional: without it `chaos.sh` carries on.
 * Exit codes: `0` ok · `1` a check failed · `2` bad usage · `3` health gate failed.
 

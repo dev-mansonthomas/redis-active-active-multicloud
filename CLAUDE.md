@@ -124,7 +124,7 @@ cp config.example.sh config.sh          # edit: CLOUD_PROVIDER, GCP_PROJECT_ID, 
 ./check-tags.sh                         # tag compliance (must run from the repo ROOT)
 ```
 
-Flags: `--plan-only`, `--destroy`, `--skip-preflight`, `--help`. **No confirmation prompt** —
+Flags: `--plan-only`, `--destroy`, `--skip-preflight`, `--single [1|2]` (gcp only), `--help`. **No confirmation prompt** —
 create and destroy run unattended (disposable demo rig); the preflight and `--plan-only` are
 the guardrails.
 Exit codes: 0 success, 1 failure, 2 bad usage. Details: `docs/deployment.md`.
@@ -220,7 +220,7 @@ cd .. && ./scripts/chaos.sh --check-only        # health gate of BOTH clusters, 
 | `scripts/chaos.sh` | Chaos harness, provider-dispatched (GCP, Azure; AWS unsupported). Health gate on both clusters (cloud login first), scenarios `pod`/`node`/`region`/`region-recover`, `--no-prompt`, outage verified by observation, audit trail `debug/chaos-<ts>.log` + `.events.jsonl`, notifies the console. Spec: `docs/specs/chaos-webui.md`. |
 | `common/chaos-notify.sh` | `chaos_notify`: best-effort events to the chaos console (never fails or blocks the run). |
 | `chaos-webui-start.sh`, `chaos-webui-stop.sh` | Quiet start/stop of the Flask chaos console (pid + logs in `debug/`). |
-| `tests/` | `run.sh` (all groups), `shell/` (launcher, notify, chaos.sh with stubbed kubectl/gcloud/curl). Python tests: `flask/tests/`, JS: `flask/tests/js/`. |
+| `tests/` | `run.sh` (all groups: py, js, shell, lint), `shell/` = `test_lib` (helpers, selection, state), `test_deploy` (`--single`, plan path), `test_teardown`, `test_chaos`, `test_launcher`, `test_notify`, with stubbed `kubectl`/`gcloud`/`curl`/`tofu` in `shell/stubs/` and fixtures in `shell/fixtures/`. Python tests: `flask/tests/`, JS: `flask/tests/js/`. No cloud needed. |
 | `providers/{azure,aws,gcp}/main.tf` | Per-cloud cluster provisioning (AKS / EKS+VPC+IAM / GKE+VPC). |
 | `providers/*/get-credentials.sh` | Writes kubeconfig contexts named `redis-<region>`. Called by `scripts/01`. |
 | `providers/*/chaos-provider.sh` | Per-cloud node kill/scale primitives. **DEAD CODE** — nothing calls these. |
