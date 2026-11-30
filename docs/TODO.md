@@ -201,6 +201,7 @@ another project (its `ccvm`/`./demo`), which consumes what this one produces.
 | K5 | Capacity profile for a single-cluster demo: REC 3 × 4 CPU/16 Gi leaves ~0 headroom for PostgreSQL + RDI + Insight on 3 × `n1-standard-8`. | 🟡 | Either a larger machine type / node count in this mode, or lower `RE_CPU`/`RE_MEMORY`. |
 | K6 | Confirm the operator can manage `RedisEnterpriseDatabase` in **other namespaces** (`rdi`, `sql`, …). The bundle is applied with `-n $NS` and is namespace-scoped by default. | 🟠 | Needs the operator's multi-namespace setup (`ClusterRole` + `rec` cross-namespace config) — not wired today. |
 | K7 | **Expose the Cluster Manager UI** on its own host (e.g. `ui.<rec>.<zone>` → `<rec>-ui:8443`, HTTPS/passthrough). The REC ingress only publishes the REST API (`api.*`, 9443) and the DBs, so there is no public UI today; the tunnel (`scripts/webui.sh`) is the only path. | 🟡 | Exposure is acceptable (ADR 0010). The `*.<rec>` wildcard already resolves, so only an Ingress object is needed — no new DNS record. Keep the tunnel working if the exposure is ever removed. |
+| K8 | **Remove the kubeconfig contexts of a destroyed cluster** at the end of `--destroy` (`kubectl config delete-context`, plus the matching `gke_<project>_…` user and cluster entries). | 🟡 | Seen 2026-11-27: after a destroy, the stale context of the second cluster made `05-get-cluster-info.sh` wait about a minute per call. The scripts now skip clusters absent from the state, but plain `kubectl` and `k9s` still list and time out on dead contexts. |
 
 ---
 

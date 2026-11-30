@@ -6,6 +6,8 @@
 
 ## Current state (2026-11-27)
 
+Cluster selection (ADR 0015): `RE_CLUSTERS` (`"1 2"` default, `"1"`, `"2"`) is the one run-time selector; helpers in `common/lib.sh` (`re_selected_indexes`, `re_cluster_name/re_rec_name/re_region_of <i>`, `re_is_single`, `re_clusters_in_state`, `re_resolve_clusters`, `re_selection_guard`). Only GCP honours it in Terraform (`clusters` variable); AWS and Azure `main.tf` always create two clusters and `aws|azure-deploy.sh` reject `--single`.
+
 All `providers/*/variables.tf` have no defaults and every value reaches OpenTofu as `TF_VAR_*` from `config.sh` (`scripts/verify-config.sh all`). Steps 02–05 contain no direct cloud call outside `case $CLOUD_PROVIDER` arms. GCP is exercised for real; AWS and Azure only validate.
 
 ## Purpose
