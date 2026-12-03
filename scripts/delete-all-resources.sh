@@ -120,6 +120,12 @@ cd "$REPO_ROOT/providers/$CLOUD_PROVIDER" || re_die "no provider directory for $
 re_tofu_init >/dev/null 2>&1 || re_warn "tofu init failed; destroy may not work"
 re_tofu_destroy || FAILED=$((FAILED + 1))
 
+# Forget the kubeconfig contexts of the clusters that are gone. Only when EVERYTHING went well: after a
+# failure the contexts are still needed to retry the cleanup.
+if [ "$FAILED" -eq 0 ]; then
+  for IDX in $SELECTED; do re_kube_forget "$(re_cluster_name "$IDX")"; done
+fi
+
 
 # CSI-provisioned disks are named pvc-<uuid> and are NOT in Terraform state.
 # If a PVC was not deleted before its cluster, the disk survives and bills.

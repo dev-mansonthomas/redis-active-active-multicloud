@@ -116,6 +116,7 @@ cp config.example.sh config.sh          # edit: CLOUD_PROVIDER, GCP_PROJECT_ID, 
 ./gcp-deploy.sh --plan-only      # preflight + tofu plan. Changes NOTHING. Do this first.
 ./gcp-deploy.sh                  # ONE COMMAND UP
 ./gcp-deploy.sh --single [1|2]   # one cluster only (REC alone, no RERC/DB; gcp only, ADR 0015)
+./scripts/cluster-info-json.sh   # JSON facts for a consuming project (URLs, kube context, admin login); contract: docs/single-cluster.md §7
 ./gcp-deploy.sh --destroy        # ONE COMMAND DOWN
 
 ./aws-deploy.sh   [--plan-only|--destroy]
@@ -214,6 +215,8 @@ cd .. && ./scripts/chaos.sh --check-only        # health gate of BOTH clusters, 
 | Path | Responsibility |
 |---|---|
 | `scripts/01..05-*.sh`, `02a-setup-cluster.sh` | The deployment pipeline (provider-agnostic; `02a` installs one cluster, two run in parallel from `02`). |
+| `common/license.sh` | Redis Enterprise license (sourced by `lib.sh`): `re_license_guard` (path rules, refuses a file inside the repo, offline decode with `RE_LICENSE_PUBKEY_FILE`: expiry/signature/cluster name), `re_license_inspect`, `re_license_apply` (Secret `<rec>-license`), `re_license_status` / `re_license_summary` (cluster state, never the text). Spec: `docs/specs/rec-license.md`. |
+| `scripts/cluster-info-json.sh` | Machine-readable facts about the deployed cluster(s) for programs that build on this rig (RDI project). Versioned JSON (`schemaVersion`), stdout only, `--no-secrets`, `--output` (mode 600). Contract and fields: `docs/single-cluster.md` §7. |
 | `scripts/create-all.sh` | Runs 01→04 (01→02 with `--single`), times each step, then 05. |
 | `scripts/delete-all-resources.sh` | Provider-aware teardown. |
 | `scripts/check-tags-{azure,aws,gcp}.sh` | Per-cloud tag/label compliance checks. Sourced by root `check-tags.sh`. |

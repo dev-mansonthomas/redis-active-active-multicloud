@@ -3,6 +3,7 @@ kind: RedisEnterpriseCluster
 metadata:
   name: {{REC_NAME}}
 spec:
+  {{LICENSE_LINE}}
   # Add fields here
 #  rackAwarenessNodeLabel: "topology.kubernetes.io/zone"
 #  redisOnFlashSpec:

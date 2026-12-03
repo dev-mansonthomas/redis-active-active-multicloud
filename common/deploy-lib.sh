@@ -287,6 +287,8 @@ deploy_main() {
     re_selected_indexes >/dev/null || exit 2
     # a selection that leaves out a deployed cluster would DELETE it (count = 0): refuse
     re_selection_guard || exit 2
+    # the license file(s): path rules and, with RE_LICENSE_PUBKEY_FILE, expiry/signature/name: refused BEFORE any cloud call
+    re_license_guard || exit 2
   fi
 
   # ALWAYS enforced, even with --skip-preflight: running the wrong cloud's script

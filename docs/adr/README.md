@@ -22,6 +22,7 @@ These were written retrospectively: the *decisions* are evidenced in the code, b
 | [0013](0013-observe-the-outage-do-not-assume-it.md) | Observe the injected failure; hard vs advisory checks; audit trail | Accepted 2026-11-27 |
 | [0014](0014-credential-free-test-strategy.md) | Credential-free tests + host-side validation | Accepted 2026-11-27 |
 | [0015](0015-single-cluster-selection.md) | Single-cluster deployments: `--single` flag, state is the truth | Accepted 2026-11-27 (GCP) |
+| [0016](0016-license-file-outside-repo.md) | REC license: file outside the repo, checked before deploying | Accepted 2026-12-02 |
 
 ## Decisions that were never made (and should be)
 

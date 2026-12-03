@@ -23,7 +23,8 @@ for idx in $selected; do
   region="$(re_region_of "$idx")"
 
   re_log "📍 $cluster ($region)"
-  re_run gcloud container clusters get-credentials "$cluster" \
+  # GKE answers 503 now and then ("The service is currently unavailable"): retry before giving up
+  re_retry 4 5 re_run gcloud container clusters get-credentials "$cluster" \
     --region "$region" --project "$GCP_PROJECT_ID" \
     || re_die "failed to get credentials for $cluster in $region"
 

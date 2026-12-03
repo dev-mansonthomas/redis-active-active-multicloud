@@ -93,8 +93,20 @@ CRD_NAME="redisenterpriseclusters.app.redislabs.com"
 wait_until "kubectl --context=$CLUSTER get crd $CRD_NAME >/dev/null 2>&1" \
   24 5 "$CLUSTER: CRD $CRD_NAME" || re_die "$CLUSTER: REC CRD never registered"
 
+# --- license (optional): a Secret the REC points to ---------------------
+# The guard already ran in the deploy script; it runs again here because this script can be run alone.
+LIC_IDX=$(re_license_index_of_rec "$REC_NAME")
+LICENSE_LINE=""
+if [ -n "$LIC_IDX" ] && [ -n "$(re_license_file "$LIC_IDX")" ]; then
+  RE_LICENSE_QUIET=1 re_license_guard "$LIC_IDX" || exit 2
+  re_license_apply "$CLUSTER" "$REC_NAME" "$(re_license_file "$LIC_IDX")" \
+    || re_die "$CLUSTER: could not create the license Secret $REC_NAME-license"
+  LICENSE_LINE=$(re_license_rec_line "$LIC_IDX")
+  re_log "🎫 license file installed as Secret $REC_NAME-license (the text is not shown)"
+fi
+
 # --- RedisEnterpriseCluster --------------------------------------------
-re_render rec.yaml "$YAML_DIR/rec-$REC_NAME.yaml" "REC_NAME=$REC_NAME"
+re_render rec.yaml "$YAML_DIR/rec-$REC_NAME.yaml" "REC_NAME=$REC_NAME" "LICENSE_LINE=$LICENSE_LINE"
 
 re_run kubectl --context="$CLUSTER" apply -n "$NS" -f "$YAML_DIR/rec-$REC_NAME.yaml" \
   || re_die "$CLUSTER: REC apply failed"
@@ -142,5 +154,7 @@ else
   re_warn "   cause: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-200)"
   re_warn "   the Cluster Manager will log you out after its default 15 min"
 fi
+
+[ -z "$LIC_IDX" ] || re_license_summary "$LIC_IDX"
 
 re_log "✅ $CLUSTER ($REC_NAME) ready"

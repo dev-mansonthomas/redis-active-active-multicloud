@@ -40,6 +40,8 @@ esac
 re_load_config
 re_resolve_clusters   # run alone: the clusters the Terraform state holds, not a stale kubeconfig context
 re_log_init "05-get-cluster-info"
+re_cloud_select_account
+re_require_cloud_login || exit 1   # an expired login otherwise shows up as "secret not found"
 
 # RE_CLUSTERS (gcp-deploy.sh --single) limits this to the cluster that was deployed.
 for i in $(re_selected_indexes); do
@@ -102,6 +104,7 @@ for i in $(re_selected_indexes); do
     fi
   fi
   [ -n "$API_URL" ] && echo "#🛠  REST API / UI     : https://$API_URL"
+  echo "#$(re_license_summary "$i")"
   echo "#🖥  RE UI access      : ./scripts/webui.sh ${i}"
   echo "##############################################################################################################"
 done

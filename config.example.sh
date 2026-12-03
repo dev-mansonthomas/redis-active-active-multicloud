@@ -80,9 +80,24 @@ AA_DB_SHARDS=1
 NODES_PER_ZONE=1
 
 # Redis Enterprise Cluster Manager UI session timeout, in MINUTES.
-# The cluster default is 15 min, which logs you out mid-demo. Applied by
-# step 03 via  PUT /v1/cluster  {"cm_session_timeout_minutes": N}.
+# The cluster default is 15 min, which logs you out mid-demo. Applied per
+# cluster by step 02a with `rladmin cluster config cm_session_timeout_minutes N`.
 RE_UI_SESSION_TIMEOUT_MINUTES=1440
+
+# ── Redis Enterprise LICENSE ────────────────────────────────────────────────
+# One license FILE per cluster (a license is valid for ONE cluster unless it is not bound to a cluster
+# name: INTERNAL licenses have no cluster_name, "*" means the same; then both variables may name the same file). Absolute path or ~/..., kept OUTSIDE this repository:
+# the run is refused if the file is inside the project. Empty = no license: the REC runs in trial
+# mode (30 days, 4 shards). An expired license is refused BEFORE anything is deployed.
+# The license request must name the REC FQDN:
+#   rec-a.rec.svc.cluster.local  (cluster 1)     rec-b.rec.svc.cluster.local  (cluster 2)
+# (rec-<RE_ALIAS>.<NS>.svc.cluster.local)
+RE_LICENSE_FILE1=
+RE_LICENSE_FILE2=
+# PEM PUBLIC key of the license signer: lets the deploy decode the files above (signature, expiry,
+# cluster name, shards) before spending anything. Not in this repository: ask Redis for it.
+# Empty = those checks are skipped (the cluster still validates the key after install).
+RE_LICENSE_PUBKEY_FILE=
 
 # Active/Active database name.
 # Must match ^[a-z]($|[a-z0-9-]*[a-z0-9])$

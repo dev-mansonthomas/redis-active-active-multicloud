@@ -36,6 +36,7 @@ esac
 
 re_load_config
 re_cloud_select_account
+re_require_cloud_login || exit 1
 
 PIDS=""
 cleanup() { for p in $PIDS; do kill "$p" 2>/dev/null; done; }

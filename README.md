@@ -5,7 +5,14 @@ links them and creates one **Active-Active (CRDB) database** across both. One co
 everything. A chaos harness and a web console then show the database surviving the loss of a pod,
 a VM, or a whole region — with no human action on the Redis side.
 
-![The chaos console](images/flask_app.png)
+The two work together: `scripts/chaos.sh` plays the failure and **talks to the web console**, so the page
+shows what the presenter has to do and what the audience should see. For every scenario the console displays what is
+simulated, what to expect, the actions as they are played, a timer, and a PASS/FAIL line per check. While `chaos.sh`
+**waits for the presenter** (the "press Enter" pause before each step) the page says *"Ready — waiting for the
+presenter"*, then switches to *running* the moment the failure is injected. The console only displays: it never
+starts anything, and the run goes on without it.
+
+![The chaos console during a region outage](images/chaos-testing.png)
 
 It is a **disposable demo for Solution Architects**, not production infrastructure. It is meant to
 live a few hours, be reachable from anywhere, and be destroyed afterwards.
@@ -27,7 +34,7 @@ Agents and maintainers: [`CLAUDE.md`](CLAUDE.md) and [`docs/`](docs/) (PRD, spec
 
 * A **domain name** you can delegate a sub-domain of (Redis Active-Active needs resolvable FQDNs, not IPs).
 * An account on the cloud you choose, with enough quota for **2 × 3 nodes of 8 vCPU / 30 GB** (48 vCPU in total).
-* A Redis Enterprise license **only** if you want more than 4 shards per cluster (a 30-day trial runs without one).
+* A Redis Enterprise license **only** if you want more than 4 shards per cluster (a 30-day trial runs without one): see [1.4b](#14b-the-redis-enterprise-license).
 
 Tools on your machine (the **host**, not a VM — they need your cloud credentials):
 
@@ -96,7 +103,35 @@ redis-cli --insecure --sni <db-host> -u 'rediss://default:<password>@<db-host>:4
 * Client-certificate enforcement is switched off on the database by step 04 (it is on by default and blocks plain TLS clients).
 * The Redis Enterprise admin UI is not published; open it through tunnels: `./scripts/webui.sh` (cluster 1 → <https://localhost:8443>, cluster 2 → <https://localhost:8444>; Ctrl-C closes them).
 * Inspect the clusters: `./scripts/k9s-cluster.sh 1`, `./scripts/rladmin.sh --both`, `kubectl --context <cluster> -n rec get rec,rerc,reaadb`.
-* A license can be pasted in each admin UI (*Cluster → Configuration → General → License → Change*).
+* A license can also be pasted in each admin UI (*Cluster → Configuration → General → License → Change*), but the next section installs it for you.
+
+<a id="14b-the-redis-enterprise-license"></a>
+### 1.4b The Redis Enterprise license
+
+Without a license every REC runs in **trial mode: 30 days, 4 shards** (master and replica shards counted). To get more, give `config.sh` the path of your license file:
+
+```bash
+RE_LICENSE_FILE1=~/licenses/my-demo.lic        # cluster 1 (rec-a)
+RE_LICENSE_FILE2=~/licenses/my-demo.lic        # cluster 2 (rec-b); the same file works when the license is not bound to a cluster name
+RE_LICENSE_PUBKEY_FILE=~/licenses/license-public.pem   # optional, see below
+```
+
+- **The file stays outside the repository.** If it resolves (symlinks and `..` included) to a place inside the project, the run is refused before anything is deployed. Use an absolute path or `~/…`.
+- A license is valid for **one cluster**, unless it is not bound to a cluster name: **internal (evaluation) licenses carry no `cluster_name`** (the Cluster Manager shows "Cluster name: N/A"), so one file can serve both RECs. `cluster_name` `*` means the same. A license issued for one cluster must name the REC FQDN: `rec-a.rec.svc.cluster.local` (cluster 1) or `rec-b.rec.svc.cluster.local` (cluster 2).
+- **`RE_LICENSE_PUBKEY_FILE`** (PEM public key of the license signer; not in this repository, ask Redis for it) lets the deploy **decode the file first**: signature, expiry, cluster name and shard limits. An **expired** license, a bad signature or a name that does not match **stops the run before any cloud call** (give a new file, or empty the variable to run in trial mode). Without the key those checks are skipped (a notice says so) and the cluster is the only judge, after the install.
+- The deploy installs the file as the Secret `<rec>-license` and points the REC at it. The license text is never printed, logged or put on a command line.
+- The state is shown by `./scripts/05-get-cluster-info.sh` and in `rec.license` of `./scripts/cluster-info-json.sh`:
+
+```
+🎫 rec-a: ✅ license valid until 2027-02-01 (60 days) — 1000 shards (RAM 500, flash 500), 4 in use
+🎫 rec-b: ✅ trial mode — no license file configured — expires 2026-12-31 (28 days), 4 shards, 0 in use
+🎫 rec-a: ⚠️  TRIAL mode — a license file is configured but not installed yet (run the deploy again) — …
+🎫 rec-a: ❌ license EXPIRED on 2026-07-29 — destroy and rebuild with a new file (or none, for trial mode)
+```
+
+The same `🎫` lines appear before the deploy (`./gcp-deploy.sh --plan-only` runs the file checks: ✅ ok, ❌ refused), so you see the verdict before anything is created.
+
+To change or drop a license, destroy and deploy again: the demo lives a few hours.
 
 Security model: the demo must be reachable from anywhere, so there are no private clusters or IP
 allow-lists; protection is TLS + passwords + least-privilege cloud roles — see
@@ -212,7 +247,7 @@ one VPC, Cloud DNS records, node pools created inline with the cluster.
 ./gcp-deploy.sh --plan-only      # review
 ./gcp-deploy.sh                  # ≈ 13 min; ends with the connection details (step 05)
 ./scripts/chaos.sh --check-only  # everything green? then the demo is ready
-./gcp-deploy.sh --destroy        # ≈ 15 min (removes whatever is deployed: no flag needed)
+./gcp-deploy.sh --destroy        # ≈ 8-15 min (removes whatever is deployed, and its kubeconfig contexts: no flag needed)
 ./check-tags.sh                  # GCP cannot label networks/firewalls: the audit also sweeps by name via Cloud Asset
 ```
 
@@ -224,6 +259,9 @@ one VPC, Cloud DNS records, node pools created inline with the cluster.
 ./scripts/05-get-cluster-info.sh       # REC login and UI hint (there is no database to connect to)
 ./gcp-deploy.sh --destroy              # same command as for two clusters
 ```
+
+Full guide (parameters, options, access, limits): [`docs/single-cluster.md`](docs/single-cluster.md).
+A program that builds on this cluster (for example the RDI project) reads everything it needs, as JSON, with `./scripts/cluster-info-json.sh` (§7 of that guide).
 
 It builds half of the infrastructure (one subnet, one cluster; the VPC and firewalls are shared) and skips steps 03 and 04.
 The selection is refused if it would delete a cluster that is already deployed (for example `--single` while cluster 2 exists):
