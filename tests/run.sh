@@ -27,7 +27,7 @@ if [ "$what" = all ] || [ "$what" = lint ]; then
             done | grep -v -E '^\./config(\.example)?\.sh$')
   if [ -n "$nonexec" ]; then echo "❌ not executable (chmod 700): $nonexec"; fail=$((fail + 1)); else echo "✅ executable bits"; fi
   # shellcheck disable=SC2046
-  run shellcheck -S warning chaos-webui-start.sh chaos-webui-stop.sh scripts/chaos.sh common/chaos-notify.sh tests/run.sh $(ls tests/shell/*.sh 2>/dev/null)
+  run shellcheck -S warning chaos-webui-start.sh chaos-webui-stop.sh scripts/chaos.sh common/chaos-notify.sh common/license.sh tests/run.sh $(ls tests/shell/*.sh 2>/dev/null)
   run ruff check flask common
 fi
 echo

@@ -8,11 +8,22 @@ for ((i = 0; i < ${#args[@]}; i++)); do
 done
 rec=rec-a; [ "$ctx" = cl-b ] && rec=rec-b
 a="$*"
-# STUB_UNREACHABLE=<context>: that cluster does not answer (kubectl version fails)
-case "$a" in *" version"*) [ -z "${STUB_UNREACHABLE:-}" ] || [ "$ctx" != "$STUB_UNREACHABLE" ] || exit 1 ;; esac
+# STUB_UNREACHABLE=<context>: that cluster does not answer (every command on it fails)
+if [ -n "${STUB_UNREACHABLE:-}" ] && [ "$ctx" = "$STUB_UNREACHABLE" ]; then case "$a" in *"config "*) ;; *) exit 1 ;; esac; fi
 case "$a" in
-  *"config get-contexts"*) { echo cl-a; echo cl-b; } | { [ -z "${STUB_ONLY_CONTEXT:-}" ] && cat || grep -x -- "$STUB_ONLY_CONTEXT"; } ;;
+  *"config get-contexts"*) { printf '%s\n' ${STUB_CONTEXTS:-cl-a cl-b}; } | { [ -z "${STUB_ONLY_CONTEXT:-}" ] && cat || grep -x -- "$STUB_ONLY_CONTEXT"; } ;;
+  # kubeconfig entries behind a context (re_kube_forget): every context uses the cluster "cluster-entry" and the user "user-entry";
+  # STUB_SHARED_ENTRY=1 makes another context still use them.
+  *"config view"*"range"*) [ -z "${STUB_SHARED_ENTRY:-}" ] || { echo "cluster-entry"; echo "user-entry"; } ;;
+  *"config view"*".context.cluster"*) echo "cluster-entry" ;;
+  *"config view"*".context.user"*) echo "user-entry" ;;
   # step 04 / lib: REST calls made INSIDE a REC pod through `exec -i ... curl` (stdin carries the credentials)
+  *"exec -i"*"/v1/license"*)
+    cat >/dev/null
+    if [ -n "${STUB_LICENSE_404:-}" ]; then printf '\n404'; exit 0; fi
+    body="${STUB_LICENSE_BODY:-}"
+    [ -n "$body" ] || body='{"license":"SECRET-LICENSE-TEXT","key":"SECRET-LICENSE-TEXT","expired":false,"activation_date":"2026-12-01T00:00:00Z","expiration_date":"2026-12-31T00:00:00Z","shards_limit":4,"ram_shards_limit":4,"flash_shards_limit":0,"ram_shards_in_use":0,"flash_shards_in_use":0,"features":["bigstore"],"owner":"Redis","cluster_name":"rec-a.rec.svc.cluster.local"}'
+    printf '%s\n200' "$body" ;;
   *"exec -i"*"fields=uid,name"*)
     cat >/dev/null; n=$(( $(cat "$D/bdb_calls" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$D/bdb_calls"
     if [ "$n" -le "${STUB_BDB_MISSING:-0}" ]; then echo '[]'; else echo '[{"uid":7,"name":"aadb"}]'; fi ;;
@@ -24,6 +35,12 @@ case "$a" in
   *"get nodes"*) { [ -e "$D/pool0" ] && [ -z "${STUB_NODES_REMAIN:-}" ]; } || printf 'n1 Ready <none> 1h v1\nn2 Ready <none> 1h v1\nn3 Ready <none> 1h v1\n' ;;
   *"get pods"*) printf '%s-0 2/2 Running 0 1h\n%s-1 2/2 Running 0 1h\n%s-2 2/2 Running 0 1h\nredis-enterprise-operator-x 2/2 Running 0 1h\n%s-services-rigger-x 1/1 Running 0 1h\n' "$rec" "$rec" "$rec" "$rec" ;;
   *"get rec "*"jsonpath"*) echo Running ;;
+  *"get rec "*"--no-headers"*) p="${a#*get rec }"; p="${p%% *}"; echo "$p 3 0/4 8.2.0-46.13 Running Valid Valid 2026-12-27T17:28:09Z 11m" ;;
+  *"config view"*"--minify"*) echo "https://34.9.9.9" ;;
+  *"get secret rec-"*"data.password"*) printf 'czNjcmV0' ;;          # base64 "s3cret": the REC admin password
+  *"get secret aadb-password"*"data.password"*) printf 'ZGJwdw==' ;;   # base64 "dbpw": the database password
+  *"get svc"*"haproxy-ingress"*) printf '34.1.2.3' ;;
+  *"get ingress"*) [ -z "${STUB_NO_DB_INGRESS:-}" ] || exit 0; printf 'api.rec-a.test.example.com\naadb-db.rec-a.test.example.com\n' ;;
   *"get rerc"*) printf 'rec-a Active Valid true\nrec-b Active Valid false\n' ;;
   *"get reaadb"*) printf '%s' "${STUB_REAADB:-active/up}" ;;
   *"get svc"*) printf '12000' ;;

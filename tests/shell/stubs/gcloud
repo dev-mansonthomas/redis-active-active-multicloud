@@ -7,6 +7,7 @@ case "$*" in
   *"clusters resize"*) [ -n "${STUB_POOL_STUCK:-}" ] || rm -f "$D/pool0" ;;
   *"compute instances list"*) [ -e "$D/pool0" ] || printf 'gke-x-aaaa\ngke-x-bbbb\ngke-x-cccc\n' ;;
   *"print-access-token"*) [ -z "${STUB_GCLOUD_UNAUTH:-}" ] || { echo "Reauthentication required" >&2; exit 1; }; echo tok ;;
+  *"clusters get-credentials"*) if [ -n "${STUB_GCLOUD_FAIL_ONCE:-}" ] && [ ! -e "$D/failed-once" ]; then touch "$D/failed-once"; echo "ERROR: (gcloud.container.clusters.get-credentials) ResponseError: code=503, message=The service is currently unavailable." >&2; exit 1; fi ;;
   *"auth list"*) echo "tester@example.com" ;;
   *"config get"*) echo "tester@example.com" ;;
   *) : ;;

@@ -637,6 +637,30 @@ re_cloud_select_account() {
   esac
 }
 
+# re_cloud_auth_ok — can the cloud CLI get a token right now? (an expired login makes every kubectl/gcloud
+# call fail with errors that do not say so: "secret not found", 503...). Call after re_cloud_select_account.
+re_cloud_auth_ok() {
+  case "${CLOUD_PROVIDER:-}" in
+    gcp)   gcloud auth print-access-token >/dev/null 2>&1 ;;
+    aws)   aws sts get-caller-identity >/dev/null 2>&1 ;;
+    azure) az account get-access-token >/dev/null 2>&1 ;;
+    *)     return 0 ;;
+  esac
+}
+re_cloud_auth_hint() {
+  case "${CLOUD_PROVIDER:-}" in
+    gcp)   echo "gcloud auth login${GCP_ACCOUNT:+ $GCP_ACCOUNT}" ;;
+    aws)   echo "aws sso login${AWS_PROFILE_NAME:+ --profile $AWS_PROFILE_NAME}" ;;
+    azure) echo "az login" ;;
+  esac
+}
+# re_require_cloud_login — stop with the command to run when the login has lapsed (message on stderr).
+re_require_cloud_login() {
+  re_cloud_auth_ok && return 0
+  echo "❌ not logged in to $(re_upper "${CLOUD_PROVIDER:-cloud}") (or the login expired): run  $(re_cloud_auth_hint)  then re-run this command." >&2
+  return 1
+}
+
 # ============================================================================
 # Kubernetes helpers
 # ============================================================================
@@ -920,6 +944,25 @@ re_selection_guard() {
   done
 }
 
+# re_kube_forget <context> — remove a destroyed cluster's context from the kubeconfig, then its cluster and
+# user entries unless another context still uses them. A dead context makes plain kubectl and k9s hang for
+# about a minute per call. Only ever called with OUR cluster names, after a successful destroy; any other
+# context in the kubeconfig is left alone. Uses `kubectl config`, so it honours KUBECONFIG.
+re_kube_forget() {
+  local ctx="$1" cl usr
+  kubectl config get-contexts -o name 2>/dev/null | grep -qx -- "$ctx" || return 0
+  cl=$(kubectl config view -o "jsonpath={.contexts[?(@.name==\"$ctx\")].context.cluster}" 2>/dev/null) || cl=""
+  usr=$(kubectl config view -o "jsonpath={.contexts[?(@.name==\"$ctx\")].context.user}" 2>/dev/null) || usr=""
+  kubectl config delete-context "$ctx" >/dev/null 2>&1 || true
+  re_log "🧽 kubeconfig: context $ctx removed"
+  if [ -n "$cl" ] && ! kubectl config view -o 'jsonpath={range .contexts[*]}{.context.cluster}{"\n"}{end}' 2>/dev/null | grep -qx -- "$cl"; then
+    kubectl config delete-cluster "$cl" >/dev/null 2>&1 || true
+  fi
+  if [ -n "$usr" ] && ! kubectl config view -o 'jsonpath={range .contexts[*]}{.context.user}{"\n"}{end}' 2>/dev/null | grep -qx -- "$usr"; then
+    kubectl config delete-user "$usr" >/dev/null 2>&1 || true
+  fi
+}
+
 # re_disable_client_auth <context> <rec> — switch client-certificate enforcement off on the AA database
 # of that cluster, through the REST API inside <rec>-0 (see step 04 and ADR 0011). The password goes
 # through stdin (curl -K -), never on a command line. The peer's instance of the database is created
@@ -1013,3 +1056,7 @@ re_ingress_address() {
 re_dump_tf_vars() {
   env | grep '^TF_VAR_' | grep -v 'subscription_id' | sort | sed 's/^/    /'
 }
+
+# Redis Enterprise license (file rules, offline decoding, installation, state) — docs/specs/rec-license.md
+# shellcheck source=license.sh
+. "$(dirname "${BASH_SOURCE[0]}")/license.sh"

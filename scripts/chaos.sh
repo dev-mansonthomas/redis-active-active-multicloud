@@ -837,8 +837,7 @@ cloud_auth_ok() {
 }
 cloud_auth_hint() {
   case "$CLOUD_PROVIDER" in
-    gcp)   echo "gcloud auth login${GCP_ACCOUNT:+ $GCP_ACCOUNT}" ;;
-    azure) echo "az login" ;;
+    gcp|azure) re_cloud_auth_hint ;;
   esac
 }
 # require_cloud_auth — before any step that calls the cloud: refuse to start it half-way.
